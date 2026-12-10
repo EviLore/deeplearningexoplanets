@@ -10,6 +10,8 @@ Physics-informed tabular deep learning in PyTorch for finding potentially habita
 
 Finding Earth-like planets in real telescope catalogs is a needle-in-a-haystack problem (**1.26%** positive rate) compounded by heavy observational gaps (in raw single-paper NASA data, **88%** of planets lack sunlight flux measurements and **54%** lack mass). Instead of discarding incomplete worlds—which drops **95.7%** of known habitable planets—this framework reconstructs missing planetary parameters from fundamental astrophysics (**Kepler's Third Law**, **Stefan–Boltzmann flux**, **Chen–Kipping mass–radius scaling**, **Kopparapu habitable-zone boundaries**) and trains a calibrated multi-task deep ensemble (**`PLR-TabResNet` + `FT-Transformer`**) to prioritize follow-up targets.
 
+![Telescope Screening Impact and Real-World Discovery Map](results/overview_impact.png)
+
 ---
 
 ## Highlights

@@ -431,6 +431,170 @@ def plot_temporal_and_candidates(results_dir: Path) -> Path:
     return out_path
 
 
+def plot_overview_impact(results_dir: Path, data_dir: Path) -> Path:
+    """Create a sleek, accessible 2-panel hero visual showing practical telescope & discovery value."""
+    _setup_style()
+    oof_def = pd.read_csv(results_dir / "oof_ps_default.csv")
+    oof_comp = pd.read_csv(results_dir / "oof_pscomppars.csv")
+    cand = pd.read_csv(results_dir / "recent_candidates_ranked.csv")
+    raw_comp = pd.read_csv(data_dir / "raw" / "nasa_pscomppars.csv")
+
+    y_true = oof_def["y_habitable"].to_numpy(dtype=int)
+    n_total = len(y_true)
+    n_pos = int(y_true.sum())
+    k_top2 = max(1, int(round(0.02 * n_total)))  # 111 planets
+
+    def _hits_at_k(df_oof: pd.DataFrame, col: str, k: int) -> int:
+        order = np.argsort(-df_oof[col].to_numpy())
+        return int(df_oof["y_habitable"].to_numpy(dtype=int)[order[:k]].sum())
+
+    hits_random = n_pos * (k_top2 / n_total)
+    hits_mlp = _hits_at_k(oof_def, "prob_v0_original_mlp", k_top2)
+    hits_gbdt = _hits_at_k(oof_def, "prob_ref_histgbdt_full", k_top2)
+    hits_deep_def = _hits_at_k(oof_def, "prob_v4_deep_ensemble", k_top2)
+    hits_deep_comp = _hits_at_k(oof_comp, "prob_v4_deep_ensemble", k_top2)
+
+    fig, axes = plt.subplots(1, 2, figsize=(15.4, 5.8), gridspec_kw={"width_ratios": [1.0, 1.25]})
+
+    # --- Panel A: Practical Telescope Follow-Up Impact (Top 2% = 111 of 5,565 planets) ---
+    ax = axes[0]
+    labels = [
+        "Deep Ensemble\n(Composite NASA)",
+        "Deep Ensemble\n(Incomplete NASA,\n88% missing flux)",
+        "HistGradientBoosting\n(Incomplete NASA)",
+        "Standard MLP\n(Incomplete NASA)",
+        "Random Search\n(No ML)",
+    ]
+    vals = [hits_deep_comp, hits_deep_def, hits_gbdt, hits_mlp, hits_random]
+    colors = ["#0d9488", "#2563eb", "#64748b", "#f97316", "#cbd5e1"]
+    y_pos = np.arange(len(labels))
+
+    bars = ax.barh(y_pos, vals, height=0.56, color=colors, edgecolor="#1e293b", linewidth=0.5, alpha=0.92)
+    ax.axvline(n_pos, color="#0f172a", linestyle="--", linewidth=1.2, alpha=0.65)
+    ax.text(n_pos, -0.54, f"All {n_pos} habitable worlds", ha="center", va="bottom",
+            fontsize=8.2, color="#0f172a", fontweight="bold")
+
+    for idx, (bar, v) in enumerate(zip(bars, vals)):
+        pct = 100.0 * v / n_pos
+        if idx == len(vals) - 1:
+            txt = f"~{v:.1f} / {n_pos}  ({pct:.1f}%)"
+            x_txt = v + 1.8
+        else:
+            mult = (v / k_top2) / (n_pos / n_total)
+            txt = f"{int(round(v))} / {n_pos}  ({pct:.1f}% · {mult:.0f}×)"
+            x_txt = max(v + 1.8, n_pos + 1.8) if v >= 55 else v + 1.8
+        ax.text(x_txt, idx, txt, va="center", ha="left", fontsize=8.8,
+                fontweight="bold" if idx < 2 else "normal",
+                color="#0f172a" if idx < 2 else "#334155")
+
+    ax.set_yticks(y_pos)
+    ax.set_yticklabels(labels, fontsize=9.0)
+    ax.set_ylim(len(labels) - 0.35, -0.85)
+    ax.set_xlim(0, 108)
+    ax.set_xlabel(f"Habitable Worlds Found in Top 2% Follow-Up Budget ({k_top2} of {n_total:,} planets)")
+    ax.set_title("A. Telescope Screening Impact: 98% Less Search, ~97–99% Recovery")
+
+    # Subtle callout box in open lower-right area
+    ax.text(
+        0.98,
+        0.06,
+        "Inspecting just 2% of planets (111 targets)\nrecovers 68–69 of all 70 known habitable worlds\n— a ~49× speedup over random follow-up.",
+        transform=ax.transAxes,
+        ha="right",
+        va="bottom",
+        fontsize=8.1,
+        color="#0f172a",
+        bbox=dict(boxstyle="round,pad=0.45", fc="#eff6ff", ec="#93c5fd", lw=1.0),
+    )
+
+    # --- Panel B: Real Exoplanet Landscape (Radius vs Incident Sunlight) + New 2025-2026 Finds ---
+    ax = axes[1]
+    merged = oof_comp.merge(
+        raw_comp[["pl_name", "pl_orbper", "pl_orbsmax", "pl_orbeccen", "st_rad", "st_mass", "st_met", "st_logg", "st_lum", "sy_dist", "sy_pnum", "sy_snum", "pl_bmassprov", "pl_dens"]],
+        on="pl_name",
+        how="left",
+    )
+    feats = extract_feature_frame(merged, "physics_full")
+    insol = 10.0 ** feats["log_pl_insol"].to_numpy()
+    rade = 10.0 ** feats["log_pl_rade"].to_numpy()
+    prob = merged["prob_v4_deep_ensemble"].to_numpy()
+    y_hab = merged["y_habitable"].to_numpy(dtype=int)
+
+    # Shaded Earth-like rocky + temperate zone guide
+    ax.axvspan(0.25, 1.85, ymin=0.0, ymax=1.0, color="#dcfce7", alpha=0.35, zorder=0)
+    ax.fill_between([0.25, 1.85], [0.5, 0.5], [2.5, 2.5], color="#86efac", alpha=0.30, label="Temperate Rocky Regime (0.5–2.5 R⊕)", zorder=1)
+
+    valid = np.isfinite(insol) & np.isfinite(rade) & (insol > 1e-2) & (insol < 1e4) & (rade > 0.25) & (rade < 25)
+    neg = valid & (y_hab == 0)
+    pos = valid & (y_hab == 1)
+
+    ax.scatter(insol[neg], rade[neg], s=10, color="#94a3b8", alpha=0.28, edgecolors="none", label="Other Confirmed Exoplanets (N = 5,495)", zorder=2)
+    ax.scatter(insol[pos], rade[pos], s=44, color="#2563eb", alpha=0.88, edgecolors="white", linewidths=0.5, label="PHL Habitable Worlds Recovered (N = 70)", zorder=4)
+
+    # Top newly confirmed 2025-2026 candidates flagged by our Deep Ensemble (p >= 0.90)
+    top_new = cand.loc[(cand["hab_prob_ensemble"] >= 0.90) & cand["pl_insol"].notna() & cand["pl_rade"].notna()].copy()
+    ax.scatter(
+        top_new["pl_insol"],
+        top_new["pl_rade"],
+        marker="D",
+        s=58,
+        color="#16a34a",
+        edgecolors="#052e16",
+        linewidths=0.8,
+        label=f"New 2025–2026 Candidates Flagged (N = {len(top_new)})",
+        zorder=6,
+    )
+
+    # Earth marker
+    ax.scatter([1.0], [1.0], marker="*", s=260, color="#ef4444", edgecolors="#111827", linewidths=0.9, label="Earth (Reference)", zorder=7)
+
+    # Clean non-overlapping annotations for Earth + standout new 2025-2026 discoveries
+    ann_specs = [
+        ("Earth", 1.0, 1.0, (-72, -34), "#fee2e2", "#ef4444"),
+        ("GJ 3378 b (2026)", 0.91, 1.32, (-128, 12), "#dcfce7", "#16a34a"),
+        ("L 98-59 f (2025)", 1.10, 1.48, (-132, 34), "#dcfce7", "#16a34a"),
+        ("Gl 725 B c (2026)", 0.4742, 1.66, (30, 32), "#dcfce7", "#16a34a"),
+        ("HD 20794 f (2025)", 0.3746, 2.28, (24, 24), "#dcfce7", "#16a34a"),
+    ]
+    for label_txt, sx, ry, offset, fc, ec in ann_specs:
+        ax.annotate(
+            label_txt,
+            xy=(sx, ry),
+            xytext=offset,
+            textcoords="offset points",
+            fontsize=8.0,
+            fontweight="bold",
+            color="#0f172a",
+            arrowprops=dict(arrowstyle="-", color="#334155", lw=0.85),
+            bbox=dict(boxstyle="round,pad=0.22", fc=fc, ec=ec, alpha=0.94),
+            zorder=8,
+        )
+
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.invert_xaxis()
+    ax.set_xlim(5e3, 2e-2)
+    ax.set_ylim(0.35, 22)
+    ax.set_yticks([0.5, 1, 2, 4, 10, 20])
+    ax.set_yticklabels(["0.5", "1 (Earth)", "2", "4", "10", "20"])
+    ax.set_xlabel("Incident Sunlight S / S⊕ (log scale, hotter ← → cooler)")
+    ax.set_ylabel("Planet Radius R / R⊕ (log scale)")
+    ax.set_title("B. Real-World Discovery Map: 5,565 Planets & New 2025–2026 Candidates")
+    ax.legend(loc="upper left", frameon=True, fontsize=7.8)
+
+    fig.suptitle(
+        "Earth-like Exoplanet Identification Using Deep Learning — Real-World Utility",
+        fontsize=13.5,
+        fontweight="bold",
+        y=0.99,
+    )
+    plt.tight_layout(rect=[0, 0, 1, 0.96])
+    out_path = results_dir / "overview_impact.png"
+    fig.savefig(out_path, dpi=180, bbox_inches="tight")
+    plt.close(fig)
+    return out_path
+
+
 def main() -> None:
     import argparse
 
@@ -439,10 +603,11 @@ def main() -> None:
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
     args = parser.parse_args()
 
+    p0 = plot_overview_impact(args.results_dir, args.data_dir)
     p1 = plot_benchmark_summary(args.results_dir)
     p2 = plot_habitable_zone_and_esi(args.results_dir, args.data_dir)
     p3 = plot_temporal_and_candidates(args.results_dir)
-    print(f"Saved plots:\n  {p1}\n  {p2}\n  {p3}")
+    print(f"Saved plots:\n  {p0}\n  {p1}\n  {p2}\n  {p3}")
 
 
 if __name__ == "__main__":
