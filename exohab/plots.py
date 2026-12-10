@@ -1,0 +1,412 @@
+"""Publication-grade benchmark, calibration, habitable-zone, and discovery visualizations."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from sklearn.metrics import precision_recall_curve
+
+from exohab.features import extract_feature_frame, kopparapu_hz_fluxes
+
+MODEL_LABELS = {
+    "v0_original_mlp": "v0 Original MLP",
+    "v1_clean_mlp": "v1 Clean MLP",
+    "v2a_log12_mlp": "v2a Log10 MLP",
+    "v2b_physics_core_mlp": "v2b Core-Phys MLP",
+    "v3a_tabresnet_core_mt": "v3a PLR-ResNet (Core)",
+    "v3b_tabresnet_full_mt": "v3b PLR-ResNet (Full)",
+    "v3c_fttransformer_full_mt": "v3c FT-Transformer",
+    "ref_logreg_full": "Ref: LogReg",
+    "ref_rf_full": "Ref: RandomForest",
+    "ref_histgbdt_full": "Ref: HistGBDT",
+    "v4_deep_ensemble": "v4 Deep Ensemble",
+    "v4_hybrid_ensemble": "v4 Hybrid Ensemble",
+}
+
+MODEL_ORDER = [
+    "v0_original_mlp",
+    "v1_clean_mlp",
+    "v2a_log12_mlp",
+    "v2b_physics_core_mlp",
+    "v3a_tabresnet_core_mt",
+    "v3b_tabresnet_full_mt",
+    "v3c_fttransformer_full_mt",
+    "v4_deep_ensemble",
+    "ref_logreg_full",
+    "ref_histgbdt_full",
+    "ref_rf_full",
+    "v4_hybrid_ensemble",
+]
+
+
+def _setup_style() -> None:
+    plt.rcParams.update(
+        {
+            "figure.facecolor": "white",
+            "axes.facecolor": "#fafafa",
+            "axes.edgecolor": "#cccccc",
+            "axes.grid": True,
+            "grid.alpha": 0.35,
+            "grid.linestyle": "--",
+            "font.size": 10,
+            "axes.titlesize": 11.5,
+            "axes.titleweight": "bold",
+            "axes.labelsize": 10,
+            "legend.fontsize": 8.5,
+        }
+    )
+
+
+def plot_benchmark_summary(results_dir: Path) -> Path:
+    """Create 4-panel benchmark summary comparing v0..v4 + classical baselines."""
+    _setup_style()
+    with open(results_dir / "benchmark_ps_default.json") as f:
+        rep_def = json.load(f)
+    with open(results_dir / "benchmark_pscomppars.json") as f:
+        rep_comp = json.load(f)
+    oof_def = pd.read_csv(results_dir / "oof_ps_default.csv")
+
+    fig, axes = plt.subplots(2, 2, figsize=(15.5, 11.0))
+
+    # --- Panel A: PR-AUC Progression across both catalogs ---
+    ax = axes[0, 0]
+    models = [m for m in MODEL_ORDER if m in rep_def["summaries"]]
+    y_pos = np.arange(len(models))
+    h = 0.38
+    def_means = [rep_def["summaries"][m]["pr_auc"]["mean"] for m in models]
+    def_stds = [rep_def["summaries"][m]["pr_auc"]["std"] for m in models]
+    comp_means = [rep_comp["summaries"][m]["pr_auc"]["mean"] for m in models]
+    comp_stds = [rep_comp["summaries"][m]["pr_auc"]["std"] for m in models]
+
+    ax.barh(y_pos - h / 2, def_means, height=h, xerr=def_stds, color="#2563eb", alpha=0.88,
+            capsize=2.5, label="NASA ps_default (up to 88% missing)")
+    ax.barh(y_pos + h / 2, comp_means, height=h, xerr=comp_stds, color="#0d9488", alpha=0.85,
+            capsize=2.5, label="NASA pscomppars (composite)")
+    ax.set_yticks(y_pos)
+    ax.set_yticklabels([MODEL_LABELS.get(m, m) for m in models])
+    ax.invert_yaxis()
+    ax.set_xlim(0.0, 1.14)
+    ax.set_xlabel("PR-AUC (Average Precision, 5×5 System-Grouped CV)")
+    ax.set_title("A. Ablation Progression: Original MLP → Physics-Informed DL")
+    for idx, (dm, ds, cm, cs) in enumerate(zip(def_means, def_stds, comp_means, comp_stds)):
+        ax.text(min(dm + ds + 0.012, 1.03), idx - h / 2, f"{dm:.3f}", va="center", fontsize=7.5, color="#1e3a8a")
+        ax.text(min(cm + cs + 0.012, 1.03), idx + h / 2, f"{cm:.3f}", va="center", fontsize=7.5, color="#115e59")
+    ax.legend(loc="upper right", frameon=True)
+
+    # --- Panel B: Out-of-Fold Precision-Recall Curves on ps_default ---
+    ax = axes[0, 1]
+    y_true = oof_def["y_habitable"].to_numpy(dtype=int)
+    pr_curves = [
+        ("v0_original_mlp", "#dc2626", "--", 1.8),
+        ("v2a_log12_mlp", "#f97316", "-.", 1.8),
+        ("v3a_tabresnet_core_mt", "#8b5cf6", "-", 2.0),
+        ("ref_histgbdt_full", "#64748b", ":", 2.0),
+        ("ref_rf_full", "#0ea5e9", "--", 1.9),
+        ("v3c_fttransformer_full_mt", "#16a34a", "-", 2.3),
+        ("v4_deep_ensemble", "#1d4ed8", "-", 2.6),
+    ]
+    for m, color, ls, lw in pr_curves:
+        col = f"prob_{m}"
+        if col not in oof_def.columns:
+            continue
+        prec, rec, _ = precision_recall_curve(y_true, oof_def[col].to_numpy())
+        ap = rep_def["oof_pooled"][m]["pr_auc"]
+        ax.plot(rec, prec, color=color, linestyle=ls, linewidth=lw, label=f"{MODEL_LABELS[m]} (OOF AP={ap:.3f})")
+    ax.axhline(y_true.mean(), color="#94a3b8", linestyle=":", linewidth=1.2, label=f"Random baseline ({y_true.mean():.3f})")
+    ax.set_xlim(0.0, 1.02)
+    ax.set_ylim(0.0, 1.05)
+    ax.set_xlabel("Recall (Fraction of 70 PHL Habitable Worlds Found)")
+    ax.set_ylabel("Precision")
+    ax.set_title("B. Precision–Recall Curves on Strict ps_default (N=5,565)")
+    ax.legend(loc="lower left", frameon=True, fontsize=8)
+
+    # --- Panel C: Paired Per-Fold Δ PR-AUC vs v0_original_mlp (25 Folds) ---
+    ax = axes[1, 0]
+    delta_models = [
+        "v1_clean_mlp",
+        "v2a_log12_mlp",
+        "v3a_tabresnet_core_mt",
+        "v3b_tabresnet_full_mt",
+        "v3c_fttransformer_full_mt",
+        "v4_deep_ensemble",
+        "ref_histgbdt_full",
+        "ref_rf_full",
+    ]
+    base_folds = np.array([m["pr_auc"] for m in rep_def["per_model_folds"]["v0_original_mlp"]])
+    deltas = []
+    labels_d = []
+    for m in delta_models:
+        cand = np.array([x["pr_auc"] for x in rep_def["per_model_folds"][m]])
+        deltas.append(cand - base_folds)
+        wins = int((cand > base_folds).sum())
+        labels_d.append(f"{MODEL_LABELS[m]}\n({wins}/{len(cand)} wins)")
+
+    bp = ax.boxplot(deltas, orientation="vertical", patch_artist=True, widths=0.55)
+    palette = ["#93c5fd", "#60a5fa", "#a78bfa", "#34d399", "#10b981", "#1d4ed8", "#94a3b8", "#38bdf8"]
+    for patch, col in zip(bp["boxes"], palette):
+        patch.set_facecolor(col)
+        patch.set_alpha(0.75)
+    for median in bp["medians"]:
+        median.set_color("#111827")
+        median.set_linewidth(1.8)
+    ax.axhline(0.0, color="#dc2626", linestyle="--", linewidth=1.2)
+    ax.set_xticks(np.arange(1, len(labels_d) + 1))
+    ax.set_xticklabels(labels_d, rotation=24, ha="right", fontsize=8.2)
+    ax.set_ylabel("Paired Δ PR-AUC vs v0 Original MLP")
+    ax.set_title("C. Per-Fold Gain Distribution on ps_default (25 Folds)")
+
+    # --- Panel D: Telescope Screening Curve (Recall @ Top-K Candidates) ---
+    ax = axes[1, 1]
+    ks = np.arange(10, 260, 5)
+    for m, color, ls, lw in [
+        ("v0_original_mlp", "#dc2626", "--", 2.0),
+        ("v2a_log12_mlp", "#f97316", "-.", 2.0),
+        ("v3a_tabresnet_core_mt", "#8b5cf6", "-", 2.0),
+        ("ref_histgbdt_full", "#64748b", ":", 2.0),
+        ("v3c_fttransformer_full_mt", "#16a34a", "-", 2.2),
+        ("v4_deep_ensemble", "#1d4ed8", "-", 2.6),
+    ]:
+        probs = oof_def[f"prob_{m}"].to_numpy()
+        order = np.argsort(-probs)
+        recalls = [y_true[order[:k]].sum() / y_true.sum() for k in ks]
+        ax.plot(ks, np.array(recalls) * 100.0, color=color, linestyle=ls, linewidth=lw, label=MODEL_LABELS[m])
+    ax.axvline(70, color="#475569", linestyle=":", linewidth=1.1, label="70 total habitable worlds")
+    ax.axvline(111, color="#0f172a", linestyle="--", linewidth=1.0, alpha=0.6, label="Top 2% budget (111 planets)")
+    ax.set_xlim(10, 250)
+    ax.set_ylim(0, 103)
+    ax.set_xlabel("Telescope Follow-Up Budget (Top-K Ranked Planets out of 5,565)")
+    ax.set_ylabel("Habitable Worlds Recovered (%)")
+    ax.set_title("D. Telescope Target Screening Efficiency (ps_default OOF)")
+    ax.legend(loc="lower right", frameon=True, fontsize=8)
+
+    fig.suptitle(
+        "ExoHab — Physics-Informed Deep Learning for Potentially Habitable Exoplanet Screening",
+        fontsize=14,
+        fontweight="bold",
+        y=0.995,
+    )
+    plt.tight_layout(rect=[0, 0, 1, 0.975])
+    out_path = results_dir / "benchmark_summary.png"
+    fig.savefig(out_path, dpi=180, bbox_inches="tight")
+    plt.close(fig)
+    return out_path
+
+
+def plot_habitable_zone_and_esi(results_dir: Path, data_dir: Path) -> Path:
+    """Create 2-panel astrophysical HZ map + multi-task ESI regression plot."""
+    _setup_style()
+    oof = pd.read_csv(results_dir / "oof_pscomppars.csv")
+    raw_comp = pd.read_csv(data_dir / "raw" / "nasa_pscomppars.csv")
+    merged = oof.merge(
+        raw_comp[["pl_name", "pl_orbper", "pl_orbsmax", "pl_orbeccen", "st_rad", "st_mass", "st_met", "st_logg", "st_lum", "sy_dist", "sy_pnum", "sy_snum", "pl_bmassprov", "pl_dens"]],
+        on="pl_name",
+        how="left",
+    )
+    feats = extract_feature_frame(merged, "physics_full")
+    insol_rec = 10.0 ** feats["log_pl_insol"].to_numpy()
+    teff = merged["st_teff"].to_numpy(dtype=np.float64)
+    prob = merged["prob_v4_deep_ensemble"].to_numpy()
+    y_hab = merged["y_habitable"].to_numpy(dtype=int)
+
+    fig, axes = plt.subplots(1, 2, figsize=(15.0, 6.2))
+
+    # --- Panel A: Kopparapu Habitable Zone & Deep Ensemble OOF Probabilities ---
+    ax = axes[0]
+    t_grid = np.linspace(2600, 7200, 300)
+    hz = kopparapu_hz_fluxes(t_grid)
+    ax.fill_betweenx(t_grid, hz["hz_early_mars"], hz["hz_recent_venus"], color="#bbf7d0", alpha=0.45, label="Optimistic HZ (Kopparapu)")
+    ax.fill_betweenx(t_grid, hz["hz_max_gh"], hz["hz_runaway_gh"], color="#4ade80", alpha=0.45, label="Conservative HZ (Kopparapu)")
+
+    valid = np.isfinite(insol_rec) & np.isfinite(teff) & (insol_rec > 1e-2) & (insol_rec < 1e3) & (teff >= 2400) & (teff <= 7500)
+    neg = valid & (y_hab == 0)
+    pos = valid & (y_hab == 1)
+
+    ax.scatter(insol_rec[neg], teff[neg], c=prob[neg], cmap="viridis", s=12, alpha=0.45, vmin=0, vmax=1, edgecolors="none")
+    sc = ax.scatter(
+        insol_rec[pos],
+        teff[pos],
+        c=prob[pos],
+        cmap="viridis",
+        s=58,
+        alpha=0.95,
+        vmin=0,
+        vmax=1,
+        edgecolors="#111827",
+        linewidths=0.8,
+        label="PHL Habitable Worlds (N=70)",
+        zorder=5,
+    )
+    # Mark Earth
+    ax.scatter([1.0], [5772.0], marker="*", s=220, color="#ef4444", edgecolors="#111827", linewidths=0.8, label="Earth", zorder=6)
+
+    # Annotate landmark worlds with non-overlapping leader arrows
+    landmarks = [
+        ("Kepler-186 f", (-18, 30)),
+        ("TOI-700 d", (-118, 16)),
+        ("Teegarden's Star b", (-142, 4)),
+        ("Proxima Cen b", (24, -4)),
+        ("TRAPPIST-1 e", (20, -14)),
+    ]
+    for lm, offset in landmarks:
+        sub = merged.loc[merged["pl_name"] == lm]
+        if len(sub) == 1:
+            idx = sub.index[0]
+            if np.isfinite(insol_rec[idx]) and np.isfinite(teff[idx]):
+                ax.annotate(
+                    f"{lm} ({prob[idx]:.2f})",
+                    xy=(insol_rec[idx], teff[idx]),
+                    xytext=offset,
+                    textcoords="offset points",
+                    fontsize=7.8,
+                    fontweight="bold",
+                    color="#0f172a",
+                    arrowprops=dict(arrowstyle="-", color="#475569", lw=0.8),
+                    bbox=dict(boxstyle="round,pad=0.22", fc="white", ec="#94a3b8", alpha=0.92),
+                    zorder=7,
+                )
+
+    ax.set_xscale("log")
+    ax.invert_xaxis()
+    ax.set_xlim(120, 0.03)
+    ax.set_ylim(2400, 7200)
+    ax.set_xlabel("Reconstructed Insolation Flux S / S⊕ (log scale, hotter ← → cooler)")
+    ax.set_ylabel("Host Star Effective Temperature T_eff (K)")
+    ax.set_title("A. Habitable Zone Landscape & v4 Deep Ensemble OOF Probabilities")
+    cbar = plt.colorbar(sc, ax=ax, pad=0.02)
+    cbar.set_label("Out-of-Fold P(Habitable)")
+    ax.legend(loc="upper left", frameon=True, fontsize=8)
+
+    # --- Panel B: Multi-Task Predicted ESI vs True PHL ESI ---
+    ax = axes[1]
+    y_esi = merged["y_esi"].to_numpy(dtype=np.float64)
+    p_esi = merged["esi_v4_deep_ensemble"].to_numpy(dtype=np.float64)
+    ok = np.isfinite(y_esi) & np.isfinite(p_esi)
+    rmse = float(np.sqrt(np.mean((y_esi[ok] - p_esi[ok]) ** 2)))
+    from scipy.stats import spearmanr
+
+    rho = float(spearmanr(y_esi[ok], p_esi[ok]).statistic)
+
+    ax.scatter(y_esi[ok & (y_hab == 0)], p_esi[ok & (y_hab == 0)], s=10, alpha=0.35, color="#3b82f6", label="Non-habitable planets")
+    ax.scatter(
+        y_esi[ok & (y_hab == 1)],
+        p_esi[ok & (y_hab == 1)],
+        s=42,
+        alpha=0.92,
+        color="#16a34a",
+        edgecolors="#111827",
+        linewidths=0.6,
+        label="PHL Habitable Worlds",
+        zorder=5,
+    )
+    ax.plot([0, 1], [0, 1], "k--", linewidth=1.2, alpha=0.7, label="Perfect identity (y = x)")
+    ax.set_xlim(0.0, 1.0)
+    ax.set_ylim(0.0, 1.0)
+    ax.set_xlabel("Ground-Truth PHL Earth Similarity Index (P_ESI)")
+    ax.set_ylabel("Multi-Task Predicted ESI (Out-of-Fold)")
+    ax.set_title(f"B. Auxiliary Multi-Task ESI Prediction (RMSE={rmse:.4f}, Spearman ρ={rho:.4f})")
+    ax.legend(loc="upper left", frameon=True)
+
+    plt.tight_layout()
+    out_path = results_dir / "habitable_zone_map.png"
+    fig.savefig(out_path, dpi=180, bbox_inches="tight")
+    plt.close(fig)
+    return out_path
+
+
+def plot_temporal_and_candidates(results_dir: Path) -> Path:
+    """Create 2-panel plot: chronological 2021-2024 holdout + top post-March-2024 candidates."""
+    _setup_style()
+    with open(results_dir / "benchmark_ps_default.json") as f:
+        rep_def = json.load(f)
+    with open(results_dir / "benchmark_pscomppars.json") as f:
+        rep_comp = json.load(f)
+
+    fig, axes = plt.subplots(1, 2, figsize=(15.2, 6.0))
+
+    # --- Panel A: Chronological Holdout (Train <= 2020 -> Test >= 2021) ---
+    ax = axes[0]
+    t_models = [
+        "v0_original_mlp",
+        "v2a_log12_mlp",
+        "v3a_tabresnet_core_mt",
+        "v3b_tabresnet_full_mt",
+        "v3c_fttransformer_full_mt",
+        "v4_deep_ensemble",
+        "ref_histgbdt_full",
+        "ref_rf_full",
+        "v4_hybrid_ensemble",
+    ]
+    def_t = rep_def["temporal_holdout"]["metrics_all_post_cutoff"]
+    comp_t = rep_comp["temporal_holdout"]["metrics_all_post_cutoff"]
+    y_pos = np.arange(len(t_models))
+    h = 0.36
+    vals_def = [def_t[m]["pr_auc"] for m in t_models]
+    vals_comp = [comp_t[m]["pr_auc"] for m in t_models]
+
+    ax.barh(y_pos - h / 2, vals_def, height=h, color="#2563eb", alpha=0.88, label="ps_default (≥2021 holdout)")
+    ax.barh(y_pos + h / 2, vals_comp, height=h, color="#0d9488", alpha=0.85, label="pscomppars (≥2021 holdout)")
+    ax.set_yticks(y_pos)
+    ax.set_yticklabels([MODEL_LABELS[m] for m in t_models])
+    ax.invert_yaxis()
+    ax.set_xlim(0.0, 1.12)
+    ax.set_xlabel("PR-AUC on Unseen Future Discoveries (2021–2024, N=1,249, 13 Habitable)")
+    ax.set_title("A. Chronological Generalization (Train ≤ 2020 → Test ≥ 2021)")
+    for idx, (vd, vc) in enumerate(zip(vals_def, vals_comp)):
+        ax.text(vd + 0.015, idx - h / 2, f"{vd:.3f}", va="center", fontsize=8, color="#1e3a8a")
+        ax.text(vc + 0.015, idx + h / 2, f"{vc:.3f}", va="center", fontsize=8, color="#115e59")
+    ax.legend(loc="upper right", frameon=True)
+
+    # --- Panel B: Top Post-March-2024 Newly Confirmed Exoplanet Candidates ---
+    ax = axes[1]
+    cand_path = results_dir / "recent_candidates_ranked.csv"
+    if cand_path.exists():
+        cand = pd.read_csv(cand_path).head(12)
+        y_c = np.arange(len(cand))
+        probs = cand["hab_prob_ensemble"].to_numpy()
+        stds = cand["hab_prob_std"].to_numpy()
+        err_lo = np.minimum(stds, probs)
+        err_hi = np.minimum(stds, 1.0 - probs)
+        colors = ["#16a34a" if p >= 0.5 else "#3b82f6" for p in probs]
+        ax.barh(y_c, probs, xerr=np.vstack([err_lo, err_hi]), color=colors, alpha=0.85, capsize=3)
+        labels_c = []
+        for _, row in cand.iterrows():
+            r_str = f"{row['pl_rade']:.2f}R⊕" if pd.notna(row["pl_rade"]) else "R?"
+            s_str = f"{row['pl_insol']:.2f}S⊕" if pd.notna(row["pl_insol"]) else "S?"
+            yr = int(row["disc_year"]) if pd.notna(row["disc_year"]) else 0
+            labels_c.append(f"{row['pl_name']} ({yr}, {r_str}, {s_str})")
+        ax.set_yticks(y_c)
+        ax.set_yticklabels(labels_c, fontsize=8.3)
+        ax.invert_yaxis()
+        ax.set_xlim(0.0, 1.34)
+        ax.set_xlabel("Calibrated v4 Deep Ensemble Probability (± ensemble std, clipped to [0, 1])")
+        ax.set_title("B. Top Newly Confirmed NASA Planets Not Yet in PHL HWC (N=911)")
+        for idx, (p, esi) in enumerate(zip(probs, cand["pred_esi"].to_numpy())):
+            ax.text(1.03, idx, f"p={p:.2f} | ESI≈{esi:.2f}", va="center", fontsize=7.8, color="#111827")
+
+    plt.tight_layout()
+    out_path = results_dir / "temporal_and_candidates.png"
+    fig.savefig(out_path, dpi=180, bbox_inches="tight")
+    plt.close(fig)
+    return out_path
+
+
+def main() -> None:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Generate ExoHab publication summary plots.")
+    parser.add_argument("--results-dir", type=Path, default=Path("results"))
+    parser.add_argument("--data-dir", type=Path, default=Path("data"))
+    args = parser.parse_args()
+
+    p1 = plot_benchmark_summary(args.results_dir)
+    p2 = plot_habitable_zone_and_esi(args.results_dir, args.data_dir)
+    p3 = plot_temporal_and_candidates(args.results_dir)
+    print(f"Saved plots:\n  {p1}\n  {p2}\n  {p3}")
+
+
+if __name__ == "__main__":
+    main()

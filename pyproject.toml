@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "exohab"
+version = "0.2.0"
+description = "Physics-Informed Deep Learning for Potentially Habitable Exoplanet Identification"
+readme = "README.md"
+authors = [{ name = "Tyler Malka" }]
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.1.0",
+    "numpy>=1.24.0",
+    "pandas>=2.0.0",
+    "scipy>=1.10.0",
+    "scikit-learn>=1.3.0",
+    "matplotlib>=3.7.0",
+    "seaborn>=0.13.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0.0"]
+
+[project.scripts]
+exohab-fetch = "exohab.data:main"
+exohab-eval = "exohab.evaluate:main"
+exohab-plots = "exohab.plots:main"
+
+[tool.setuptools.packages.find]
+include = ["exohab*"]
