@@ -6,43 +6,37 @@
 ![Tests](https://img.shields.io/badge/tests-15%20passing-brightgreen)
 ![Data](https://img.shields.io/badge/NASA%20Exoplanet%20Archive%20%2B%20PHL%20HWC-5%2C565%20planets-informational)
 
-## Executive Overview
+Physics-informed tabular deep learning in PyTorch for finding potentially habitable, Earth-like exoplanets directly from raw **NASA Exoplanet Archive** observations—evaluated against independent astrophysicist-curated labels from the **Planetary Habitability Laboratory (PHL) Habitable Worlds Catalog** (`70` habitable worlds out of `5,565` confirmed planets across `4,139` star systems).
 
-### The Challenge
-Astronomers have confirmed more than **6,400 exoplanets**, yet fewer than **1.3%** (`70` of `5,565` cataloged worlds) are considered potentially habitable by the Planetary Habitability Laboratory (PHL). Observing follow-up atmospheres with space telescopes like JWST is extraordinarily expensive, so researchers need reliable automated screening to rank the best Earth-like candidates first.
-
-What makes this hard in practice is **severe real-world missing data**: in raw single-paper NASA observations, **88%** of planets are missing incident sunlight (insolation), **76%** lack equilibrium temperature, and **54%** lack a measured mass. Standard ML pipelines that drop incomplete rows lose **95.7% (`67 / 70`)** of all known habitable worlds before training even begins.
-
-### The Approach
-This project pairs **fundamental astrophysics** with **modern tabular deep learning** in PyTorch:
-- **Physics-first reconstruction**: Uses Kepler's Third Law, Stefan–Boltzmann stellar luminosity, physical bulk density, empirical mass–radius scaling, and Kopparapu habitable-zone boundaries to recover missing planetary parameters from whatever measurements are available—while passing explicit missingness masks so the network knows which values were directly observed vs. physically inferred.
-- **Multi-task deep learning ensemble**: Combines a **Periodic-Embedding Residual Network (`PLR-TabResNet`)** and a **Feature-Tokenizer Transformer (`FT-Transformer`)** trained jointly to predict habitability, habitable-zone membership, and continuous **Earth Similarity Index (`P_ESI`)**, followed by probability calibration.
-- **Leak-free evaluation**: Validated on **5,565 confirmed NASA planets across 4,139 star systems** using 25 host-star-grouped cross-validation folds (so multi-planet systems like TRAPPIST-1 never leak across train and test) plus a strict chronological future-discovery test (`train ≤ 2020 → test ≥ 2021`).
-
-### Headline Findings
-- **49× More Efficient Telescope Screening**: On noisy, incomplete single-paper NASA data (up to 88% missing), the Deep Ensemble captures **95.1%–97.1% (`68 / 70`) of all known habitable worlds inside the top 2% of ranked planets** (vs. `34.9%` for a standard neural network)—cutting 5,565 planets down to ~111 high-priority follow-up targets. On composite NASA data, it recovers **69 / 70 (`98.6%`)** in the top 2%.
-- **Outperforms Strong Industry-Standard ML Baselines**: Across 25 held-out folds, the pure Deep Ensemble outperforms `Standard MLP`, `Logistic Regression`, `HistGradientBoosting`, and `Random Forest` on both incomplete and composite catalogs (and reaches the best probability calibration: `0.00292` / `0.00225` Brier score). A `Hybrid Ensemble (Deep + HistGBDT)` pushes performance further with statistically significant gains over both tree ensembles ($p \le 0.033$).
-- **Zero-Error Generalization to Future Discoveries (`2021–2024`)**: Trained exclusively on planets discovered through 2020 (`4,316` planets) and evaluated blindly on `1,249` planets discovered in `2021–2024`, the Deep Ensemble achieves **`1.0000` PR-AUC** on both catalogs and **`1.0000` F1** (`13 / 13` habitable worlds, `0` false positives) on composite parameters.
-- **Accurate Continuous Earth-Likeness Scoring**: Without taking any PHL features as input, the multi-task head predicts continuous **Earth Similarity Index (`P_ESI`)** out-of-fold with **`0.0319` RMSE** and **`0.9683` Spearman rank correlation**.
-- **Real-World Screening of 911 Newly Confirmed Exoplanets (2024–2026)**: Run on NASA planets confirmed after the March 2024 PHL catalog snapshot, the calibrated ensemble independently surfaces newly discovered temperate rocky worlds—including **`Gl 725 B c`**, **`GJ 251 c`**, **`GJ 3378 b`**, **`TOI-1266 d`**, **`L 98-59 f`**, and **`HD 20794 f`**.
+Finding Earth-like planets in real telescope catalogs is a needle-in-a-haystack problem (**1.26%** positive rate) compounded by heavy observational gaps (in raw single-paper NASA data, **88%** of planets lack sunlight flux measurements and **54%** lack mass). Instead of discarding incomplete worlds—which drops **95.7%** of known habitable planets—this framework reconstructs missing planetary parameters from fundamental astrophysics (**Kepler's Third Law**, **Stefan–Boltzmann flux**, **Chen–Kipping mass–radius scaling**, **Kopparapu habitable-zone boundaries**) and trains a calibrated multi-task deep ensemble (**`PLR-TabResNet` + `FT-Transformer`**) to prioritize follow-up targets.
 
 ---
 
-## Key Results at a Glance
+## Highlights
 
-> **Reading the metrics**: Because only `1.26%` of exoplanets are habitable, plain accuracy is uninformative (predicting "not habitable" for everything scores `98.7%`). **PR-AUC** (0–1, higher is better) measures how cleanly true habitable worlds rank above false positives; **Recall @ Top 2%** shows what share of habitable planets are captured if a telescope inspects only the top 2% of ranked targets; **Brier Score** (lower is better) measures probability calibration accuracy.
+- **~49× More Efficient Telescope Screening**: Recovers **95.1%–97.1% (`68 / 70`)** of habitable worlds inside the top 2% of ranked candidates on incomplete single-paper NASA data (up to 88% missing) and **98.6% (`69 / 70`)** on composite NASA data—narrowing `5,565` planets down to ~111 follow-up targets.
+- **Outperforms Strong ML Baselines**: Across 25 leak-free host-star-grouped CV folds, the pure Deep Ensemble beats `Standard MLP`, `Logistic Regression`, `HistGradientBoosting`, and `Random Forest` on both catalogs (`0.9171` / `0.9372` PR-AUC, lowest Brier calibration error), while a `Hybrid Ensemble (Deep + HistGBDT)` pushes further to **`0.9289`** / **`0.9503`** ($p \le 0.033$ vs. both tree ensembles).
+- **100% Recall on Unseen Future Discoveries (`2021–2024`)**: Trained only on planets discovered through 2020 (`4,316` planets) and evaluated blindly on `1,249` planets discovered in `2021–2024`, the Deep Ensemble reaches **`1.0000` PR-AUC** on both catalogs and **`1.0000` F1** (`13 / 13` habitable worlds, `0` false positives) on composite data.
+- **Continuous Earth-Likeness Prediction**: Simultaneously predicts the continuous **Earth Similarity Index (`P_ESI`)** out-of-fold with **`0.0319` RMSE** and **`0.9683` Spearman rank correlation** using only raw NASA inputs.
+- **Live Screening of 911 Newly Confirmed Worlds (`2024–2026`)**: Run on confirmed NASA exoplanets published after the March 2024 PHL release, the ensemble surfaces newly confirmed temperate rocky candidates including **`Gl 725 B c`**, **`GJ 251 c`**, **`GJ 3378 b`**, **`TOI-1266 d`**, **`L 98-59 f`**, and **`HD 20794 f`**.
+
+---
+
+## Results Overview
+
+> *With only `1.26%` of planets habitable, plain accuracy is misleading (always predicting "not habitable" scores `98.7%`). **PR-AUC** (0–1, higher is better) measures how cleanly habitable worlds rank above false alarms; **Recall @ Top 2%** is the fraction of habitable worlds captured when inspecting only the top 2% of ranked planets; **Brier Score** (lower is better) measures probability calibration.*
 
 | Benchmark | Metric | Standard MLP | HistGradientBoosting | Random Forest | **Deep Ensemble *(PLR-ResNet + FT-T)*** | **Hybrid Ensemble *(Deep + HistGBDT)*** |
 |---|---|---:|---:|---:|---:|---:|
-| **Strict Single-Paper NASA (`ps_default`, up to 88% missing)** | PR-AUC *(ranking)* | 0.2238 | 0.8941 | 0.9100 | **0.9171** | **0.9289** |
+| **Strict Single-Paper NASA (`ps_default`, up to 88% missing)** | PR-AUC | 0.2238 | 0.8941 | 0.9100 | **0.9171** | **0.9289** |
 | | Recall @ Top 2% | 34.9% | 92.0% | 94.0% | **95.1%** | **96.0%** |
 | | Brier Score *(↓ better)* | 0.01131 | 0.00371 | 0.00347 | **0.00292** | **0.00274** |
-| **Composite NASA Catalog (`pscomppars`, N = 5,565)** | PR-AUC *(ranking)* | 0.5628 | 0.9295 | 0.9282 | **0.9372** | **0.9503** |
+| **Composite NASA Catalog (`pscomppars`, N = 5,565)** | PR-AUC | 0.5628 | 0.9295 | 0.9282 | **0.9372** | **0.9503** |
 | | ROC-AUC | 0.9709 | 0.9958 | 0.9931 | **0.9985** | 0.9978 |
 | | F1 Score | 0.4404 | 0.8480 | 0.8674 | **0.8818** | **0.8962** |
 | **Unseen Future Discoveries (`Train ≤2020 → Test ≥2021`)** | `ps_default` PR-AUC / F1 | 0.3287 / 0.000 | 0.9945 / 0.929 | 1.0000 / 0.960 | **1.0000 / 0.960** | **1.0000 / 1.000** |
 | | `pscomppars` PR-AUC / F1 | 0.7185 / 0.833 | 1.0000 / 0.963 | 1.0000 / 1.000 | **1.0000 / 1.000** | **1.0000 / 1.000** |
-| **Auxiliary Continuous `P_ESI` Regression (OOF)** | RMSE / Spearman $\rho$ | — | — | — | **0.0319 / 0.9683** | — |
+| **Continuous `P_ESI` Prediction (OOF)** | RMSE / Spearman $\rho$ | — | — | — | **0.0319 / 0.9683** | — |
 
 ![Earth-like Exoplanet Identification Benchmark Overview](results/benchmark_summary.png)
 
