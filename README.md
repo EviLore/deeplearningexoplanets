@@ -1,7 +1,7 @@
 # Earth-like Exoplanet Identification Using Deep Learning
 
 [![CI](https://github.com/EviLore/deeplearningexoplanets/actions/workflows/ci.yml/badge.svg)](https://github.com/EviLore/deeplearningexoplanets/actions/workflows/ci.yml)
-[![Interactive 3D Explorer](https://img.shields.io/badge/Interactive%203D%20Explorer-Live%20WebGL%20%2B%20ONNX-10b981)](https://evilore.github.io/deeplearningexoplanets/)
+[![Interactive 3D Explorer](https://img.shields.io/badge/Interactive%203D%20Explorer-Live%20WebGL%20%2B%20ONNX-10b981)](https://www.tylermalka.com/deeplearningexoplanets/)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)
 ![PyTorch 2.x](https://img.shields.io/badge/PyTorch-2.x-ee4c2c)
 ![Tests](https://img.shields.io/badge/tests-15%20passing-brightgreen)
@@ -9,7 +9,7 @@
 
 Physics-informed tabular deep learning in PyTorch for finding potentially habitable, Earth-like exoplanets directly from raw **NASA Exoplanet Archive** observations—evaluated against independent astrophysicist-curated labels from the **Planetary Habitability Laboratory (PHL) Habitable Worlds Catalog** (`70` habitable worlds out of `5,565` confirmed planets across `4,139` star systems).
 
-> **[Launch the Interactive 3D Explorer & Live ONNX Planet Lab →](https://evilore.github.io/deeplearningexoplanets/)**
+> **[Launch the Interactive 3D Explorer & Live ONNX Planet Lab →](https://www.tylermalka.com/deeplearningexoplanets/)**
 > Explore all `6,476` confirmed NASA worlds (`5,565` labeled + `911` post-2024 discoveries) in Three.js across **3D Galactic Coordinates** and **Physics Feature Space** with a 3D Kopparapu habitable-zone shell, inspect procedural 3D star systems (`TRAPPIST-1`, `Proxima Cen b`, `GJ 251 c`), and run the exported PyTorch Deep Ensemble (`PLR-TabResNet` + `FT-Transformer`) live in your browser via **ONNX WebAssembly** (`~3 ms` per inference, including interactive missing-data stress tests).
 
 Finding Earth-like planets in real telescope catalogs is a needle-in-a-haystack problem (**1.26%** positive rate) compounded by heavy observational gaps (in raw single-paper NASA data, **88%** of planets lack sunlight flux measurements and **54%** lack mass). Instead of discarding incomplete worlds—which drops **95.7%** of known habitable planets—this framework reconstructs missing planetary parameters from fundamental astrophysics (**Kepler's Third Law**, **Stefan–Boltzmann flux**, **Chen–Kipping mass–radius scaling**, **Kopparapu habitable-zone boundaries**) and trains a calibrated multi-task deep ensemble (**`PLR-TabResNet` + `FT-Transformer`**) to prioritize follow-up targets.
