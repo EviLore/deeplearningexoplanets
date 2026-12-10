@@ -110,7 +110,7 @@ def normalize_planet_name(name: str) -> str:
 
 
 def _download_text(url: str, timeout: int = 60) -> str:
-    req = urllib.request.Request(url, headers={"User-Agent": "exohab/0.2.0 (research)"})
+    req = urllib.request.Request(url, headers={"User-Agent": "deeplearningexoplanets/0.2.0 (research)"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return resp.read().decode("utf-8")
 

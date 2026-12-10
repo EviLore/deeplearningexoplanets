@@ -245,7 +245,7 @@ class LossConfig:
     w_hab3: float = 0.20
 
 
-class ExoHabLoss(nn.Module):
+class HabitabilityLoss(nn.Module):
     """Imbalance-aware focal + auxiliary astrophysical multi-task loss."""
 
     def __init__(self, cfg: LossConfig) -> None:

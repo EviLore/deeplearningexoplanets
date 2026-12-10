@@ -1,4 +1,4 @@
-"""Unit tests for ExoHab physics feature pipeline, anti-leakage guarantees, models, and metrics."""
+"""Unit tests for physics feature pipeline, anti-leakage guarantees, models, and metrics."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ import pandas as pd
 import pytest
 import torch
 
-from exohab.evaluate import _make_repeated_splits
-from exohab.features import (
+from deeplearningexoplanets.evaluate import _make_repeated_splits
+from deeplearningexoplanets.features import (
     EARTH_DENSITY_GCM3,
     FoldPreprocessor,
     assert_no_leakage_columns,
@@ -21,15 +21,15 @@ from exohab.features import (
     legacy_buggy_density,
     physical_planetary_density,
 )
-from exohab.metrics import (
+from deeplearningexoplanets.metrics import (
     compute_binary_metrics,
     expected_calibration_error,
     paired_significance_test,
     recall_at_k,
 )
-from exohab.models import (
-    ExoHabLoss,
+from deeplearningexoplanets.models import (
     FTTransformer,
+    HabitabilityLoss,
     LossConfig,
     OriginalNotebookMLP,
     PlattCalibrator,
@@ -205,7 +205,7 @@ def test_multitask_models_forward_and_backward(model_cls) -> None:
     assert out["hz_logits"].shape == (16, 2)
     assert (out["esi_pred"] >= 0.0).all() and (out["esi_pred"] <= 1.0).all()
 
-    loss = ExoHabLoss(LossConfig(use_focal=True, multitask=True))(out, y_hab, y_hab3, y_esi, y_hz)
+    loss = HabitabilityLoss(LossConfig(use_focal=True, multitask=True))(out, y_hab, y_hab3, y_esi, y_hz)
     assert torch.isfinite(loss)
     loss.backward()
     grads = [p.grad for p in model.parameters() if p.grad is not None]
@@ -245,7 +245,7 @@ def test_metrics_calibration_and_significance() -> None:
 )
 def test_end_to_end_fit_and_predict_fold(kind, tier) -> None:
     """End-to-end leak-free fold fit/predict smoke test across all model families."""
-    from exohab.train import ExperimentSpec, fit_and_predict_fold
+    from deeplearningexoplanets.train import ExperimentSpec, fit_and_predict_fold
 
     df = _make_synthetic_catalog(120, seed=7)
     df_tr = df.iloc[:90].reset_index(drop=True)

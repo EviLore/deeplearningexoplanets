@@ -3,9 +3,9 @@ requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "exohab"
+name = "deeplearningexoplanets"
 version = "0.2.0"
-description = "Physics-Informed Deep Learning for Potentially Habitable Exoplanet Identification"
+description = "Physics-Informed Deep Learning for Earth-like Exoplanet Identification"
 readme = "README.md"
 authors = [{ name = "Tyler Malka" }]
 requires-python = ">=3.10"
@@ -22,10 +22,5 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8.0.0"]
 
-[project.scripts]
-exohab-fetch = "exohab.data:main"
-exohab-eval = "exohab.evaluate:main"
-exohab-plots = "exohab.plots:main"
-
 [tool.setuptools.packages.find]
-include = ["exohab*"]
+include = ["deeplearningexoplanets*"]

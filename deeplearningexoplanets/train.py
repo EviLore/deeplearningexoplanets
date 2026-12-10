@@ -14,15 +14,15 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedGroupKFold
 from torch.utils.data import DataLoader, TensorDataset
 
-from exohab.features import FeatureTier, FoldPreprocessor
-from exohab.metrics import (
+from deeplearningexoplanets.features import FeatureTier, FoldPreprocessor
+from deeplearningexoplanets.metrics import (
     compute_binary_metrics,
     compute_esi_metrics,
     find_optimal_f1_threshold,
 )
-from exohab.models import (
-    ExoHabLoss,
+from deeplearningexoplanets.models import (
     FTTransformer,
+    HabitabilityLoss,
     LossConfig,
     OriginalNotebookMLP,
     PlattCalibrator,
@@ -149,7 +149,7 @@ def fit_and_predict_fold(
 
     # Optional legacy dropna simulation (drops rows with any NaN in raw features)
     if spec.drop_missing_rows_in_train:
-        from exohab.features import extract_feature_frame
+        from deeplearningexoplanets.features import extract_feature_frame
 
         raw_tr = extract_feature_frame(df_train, spec.feature_tier)
         valid_tr = raw_tr.notna().all(axis=1).to_numpy()
@@ -245,7 +245,7 @@ def fit_and_predict_fold(
     dev = torch.device(device)
     model = _build_torch_model(spec, in_features=X_tr.shape[1]).to(dev)
     loss_cfg = spec.loss_cfg or LossConfig(use_focal=False, pos_weight=1.0, multitask=False)
-    criterion = ExoHabLoss(loss_cfg)
+    criterion = HabitabilityLoss(loss_cfg)
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=spec.lr, weight_decay=spec.weight_decay)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=spec.epochs, eta_min=spec.lr * 0.05)

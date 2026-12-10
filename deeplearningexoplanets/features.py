@@ -11,7 +11,7 @@ import pandas as pd
 from sklearn.impute import SimpleImputer
 from sklearn.preprocessing import RobustScaler, StandardScaler
 
-from exohab.data import FORBIDDEN_LEAKAGE_PREFIXES, ORIGINAL_RAW_FEATURES
+from deeplearningexoplanets.data import FORBIDDEN_LEAKAGE_PREFIXES, ORIGINAL_RAW_FEATURES
 
 # Solar & Earth reference constants
 EARTH_DENSITY_GCM3 = 5.51

@@ -12,13 +12,13 @@ import pandas as pd
 import torch
 from sklearn.model_selection import StratifiedGroupKFold
 
-from exohab.data import ORIGINAL_RAW_FEATURES, build_crossmatched_dataset
-from exohab.metrics import (
+from deeplearningexoplanets.data import ORIGINAL_RAW_FEATURES, build_crossmatched_dataset
+from deeplearningexoplanets.metrics import (
     compute_binary_metrics,
     compute_esi_metrics,
     paired_significance_test,
 )
-from exohab.train import (
+from deeplearningexoplanets.train import (
     ExperimentSpec,
     FoldPrediction,
     fit_and_predict_fold,
@@ -408,7 +408,7 @@ def print_summary_table(title: str, summaries: dict, sig_tables: dict | None = N
 def main() -> None:
     import argparse
 
-    parser = argparse.ArgumentParser(description="Run ExoHab benchmarks and ablation study.")
+    parser = argparse.ArgumentParser(description="Run exoplanet habitability benchmarks and ablation study.")
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
     parser.add_argument("--results-dir", type=Path, default=Path("results"))
     parser.add_argument("--sources", nargs="+", default=["ps_default", "pscomppars"])
