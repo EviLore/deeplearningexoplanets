@@ -491,18 +491,18 @@ def plot_overview_impact(results_dir: Path, data_dir: Path) -> Path:
     ax.set_yticklabels(labels, fontsize=9.0)
     ax.set_ylim(len(labels) - 0.35, -0.85)
     ax.set_xlim(0, 108)
-    ax.set_xlabel(f"Habitable Worlds Found in Top 2% Follow-Up Budget ({k_top2} of {n_total:,} planets)")
-    ax.set_title("A. Telescope Screening Impact: 98% Less Search, ~97–99% Recovery")
+    ax.set_xlabel(f"Habitable Worlds Captured in Model's Top-2% Shortlist ({k_top2} of {n_total:,} scored planets)")
+    ax.set_title("A. Telescope Triage: 98% Less Follow-Up, 97–99% Recovery")
 
     # Subtle callout box in open lower-right area
     ax.text(
         0.98,
-        0.06,
-        "Inspecting just 2% of planets (111 targets)\nrecovers 68–69 of all 70 known habitable worlds\n— a ~49× speedup over random follow-up.",
+        0.05,
+        "Model scores all 5,565 planets and ranks 68–69 of the 70\nhabitable worlds in its top-2% shortlist (111 targets),\nsaving 98% of follow-up telescope time (~49× speedup).",
         transform=ax.transAxes,
         ha="right",
         va="bottom",
-        fontsize=8.1,
+        fontsize=7.9,
         color="#0f172a",
         bbox=dict(boxstyle="round,pad=0.45", fc="#eff6ff", ec="#93c5fd", lw=1.0),
     )

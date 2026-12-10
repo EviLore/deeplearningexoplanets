@@ -16,7 +16,7 @@ Finding Earth-like planets in real telescope catalogs is a needle-in-a-haystack 
 
 ## Highlights
 
-- **~49× More Efficient Telescope Screening**: Recovers **95.1%–97.1% (`68 / 70`)** of habitable worlds inside the top 2% of ranked candidates on incomplete single-paper NASA data (up to 88% missing) and **98.6% (`69 / 70`)** on composite NASA data—narrowing `5,565` planets down to ~111 follow-up targets.
+- **~49× More Efficient Telescope Screening**: Evaluates all `5,565` planets and concentrates **68 / 70 (`97.1%`)** habitable worlds into the top-2% telescope follow-up shortlist (`111` targets) on incomplete single-paper NASA data (`88%` missing flux)—and **69 / 70 (`98.6%`)** on composite data—letting observatories skip 98% of follow-up targets.
 - **Outperforms Strong ML Baselines**: Across 25 leak-free host-star-grouped CV folds, the pure Deep Ensemble beats `Standard MLP`, `Logistic Regression`, `HistGradientBoosting`, and `Random Forest` on both catalogs (`0.9171` / `0.9372` PR-AUC, lowest Brier calibration error), while a `Hybrid Ensemble (Deep + HistGBDT)` pushes further to **`0.9289`** / **`0.9503`** ($p \le 0.033$ vs. both tree ensembles).
 - **100% Recall on Unseen Future Discoveries (`2021–2024`)**: Trained only on planets discovered through 2020 (`4,316` planets) and evaluated blindly on `1,249` planets discovered in `2021–2024`, the Deep Ensemble reaches **`1.0000` PR-AUC** on both catalogs and **`1.0000` F1** (`13 / 13` habitable worlds, `0` false positives) on composite data.
 - **Continuous Earth-Likeness Prediction**: Simultaneously predicts the continuous **Earth Similarity Index (`P_ESI`)** out-of-fold with **`0.0319` RMSE** and **`0.9683` Spearman rank correlation** using only raw NASA inputs.
@@ -26,7 +26,7 @@ Finding Earth-like planets in real telescope catalogs is a needle-in-a-haystack 
 
 ## Results Overview
 
-> *With only `1.26%` of planets habitable, plain accuracy is misleading (always predicting "not habitable" scores `98.7%`). **PR-AUC** (0–1, higher is better) measures how cleanly habitable worlds rank above false alarms; **Recall @ Top 2%** is the fraction of habitable worlds captured when inspecting only the top 2% of ranked planets; **Brier Score** (lower is better) measures probability calibration.*
+> *With only `1.26%` of planets habitable, plain accuracy is misleading (always predicting "not habitable" scores `98.7%`). **PR-AUC** (0–1, higher is better) measures how cleanly habitable worlds rank above false alarms; **Recall @ Top 2%** measures how many of the 70 habitable worlds land in the model's top-2% follow-up shortlist (`111` targets) after scoring all `5,565` planets; **Brier Score** (lower is better) measures probability calibration.*
 
 | Benchmark | Metric | Standard MLP | HistGradientBoosting | Random Forest | **Deep Ensemble *(PLR-ResNet + FT-T)*** | **Hybrid Ensemble *(Deep + HistGBDT)*** |
 |---|---|---:|---:|---:|---:|---:|
