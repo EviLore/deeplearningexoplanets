@@ -11,12 +11,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Install package and dev dependencies
         run: |
-          uv venv .venv
-          uv pip install --python .venv/bin/python --extra-index-url https://download.pytorch.org/whl/cpu -e ".[dev]"
+          python -m pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+          pip install -e ".[dev]"
       - name: Run unit & integration tests
-        run: .venv/bin/pytest -v
+        run: pytest -v
