@@ -1,2 +1,3 @@
 *.ipynb linguist-vendored
 results/** linguist-generated=true
+docs/** linguist-vendored

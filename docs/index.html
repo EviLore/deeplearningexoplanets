@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>deeplearningexoplanets — Interactive 3D Explorer &amp; Live ONNX Lab</title>
+    <meta
+      name="description"
+      content="Explore 6,476 NASA exoplanets in 3D galactic &amp; physics space, inspect procedural star systems, and run the PyTorch Deep Ensemble live in the browser via ONNX."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="loading-screen">
+      <div class="spinner"></div>
+      <div style="font-weight: 600; font-size: 14px; letter-spacing: -0.01em">
+        Loading 6,476 NASA Exoplanets
+      </div>
+      <div id="loading-sub" style="font-family: var(--font-mono); font-size: 11px; color: var(--text-muted)">
+        Initializing WebGL &amp; astrophysical catalog…
+      </div>
+    </div>
+
+    <canvas id="gl-canvas"></canvas>
+    <div id="labels-layer"></div>
+
+    <!-- Hover Tooltip -->
+    <div id="hover-tooltip" class="hidden"></div>
+
+    <!-- Top Navigation Bar -->
+    <header id="topbar" class="glass">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span class="brand-title">deeplearningexoplanets</span>
+        <span id="catalog-count-pill" class="brand-pill">6,476 NASA Worlds</span>
+      </div>
+
+      <nav class="mode-tabs" role="tablist">
+        <button class="mode-tab active" data-mode="galactic" role="tab">Solar Neighborhood</button>
+        <button class="mode-tab" data-mode="physics" role="tab">Physics Space</button>
+        <button class="mode-tab" data-mode="lab" role="tab">
+          Planet Lab <span class="onnx-tag">ONNX</span>
+        </button>
+      </nav>
+
+      <div class="topbar-right">
+        <div class="search-wrap">
+          <span class="search-icon">⌕</span>
+          <input
+            id="search-input"
+            type="text"
+            placeholder="Search 6,476 planets…"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <div id="search-results" class="hidden"></div>
+        </div>
+        <a
+          class="repo-link"
+          href="https://github.com/EviLore/deeplearningexoplanets"
+          target="_blank"
+          rel="noopener"
+        >
+          GitHub ↗
+        </a>
+      </div>
+    </header>
+
+    <!-- Left Control Dock (Universe Modes) -->
+    <aside id="control-dock" class="glass">
+      <div>
+        <div class="section-label">
+          <span>Catalog Regime</span>
+          <span id="regime-note" style="font-family: var(--font-mono); color: var(--amber)">≤88% missing</span>
+        </div>
+        <div class="seg-group" id="catalog-group">
+          <button class="seg-btn active" data-catalog="ps_default">Sparse (ps_default)</button>
+          <button class="seg-btn" data-catalog="pscomppars">Composite</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label"><span>Model Predictions</span></div>
+        <div class="seg-group cols-3" id="model-group">
+          <button class="seg-btn active" data-model="deep_ensemble">Deep Ens</button>
+          <button class="seg-btn" data-model="hybrid_ensemble">Hybrid</button>
+          <button class="seg-btn" data-model="baseline_mlp">Std MLP</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label"><span>Spotlight Filter</span></div>
+        <div class="filter-grid" id="filter-group">
+          <button class="filter-chip active" data-filter="all">All 6,476 Worlds</button>
+          <button class="filter-chip" data-filter="top2">Top 2% Queue</button>
+          <button class="filter-chip" data-filter="habitable">Habitable (70)</button>
+          <button class="filter-chip" data-filter="recent">New 2024–26 (911)</button>
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-row">
+          <div class="kpi-cell">
+            <span class="kpi-lbl">PR-AUC</span>
+            <span id="kpi-prauc" class="kpi-val good">0.9171</span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-lbl">Recall@2%</span>
+            <span id="kpi-r2" class="kpi-val good">95.1%</span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-lbl">Top-2% Hits</span>
+            <span id="kpi-hits" class="kpi-val good">68/70</span>
+          </div>
+        </div>
+        <div class="hit-bar"><div id="kpi-hit-bar" class="hit-bar-fill" style="width: 97.1%"></div></div>
+        <div id="kpi-caption" class="kpi-caption">
+          Deep Ensemble ranks 68 of 70 habitable worlds in the top 2% telescope queue despite sparse single-paper telemetry.
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label"><span>Inspect Notable Worlds</span></div>
+        <div class="quick-chips" id="quick-chips"></div>
+      </div>
+    </aside>
+
+    <!-- System / Lab Floating Top-Left Nav -->
+    <div id="system-nav" class="hidden">
+      <button id="btn-back-universe" class="nav-btn">← Back to 6,476-Planet Universe</button>
+      <div class="cam-toggle" id="cam-toggle">
+        <button class="cam-btn active" data-cam="orbit">Orbital System</button>
+        <button class="cam-btn" data-cam="closeup">Planet Close-Up</button>
+      </div>
+    </div>
+
+    <!-- Right Drawer: Planet System Inspector -->
+    <aside id="inspector-drawer" class="right-drawer glass hidden"></aside>
+
+    <!-- Right Drawer: Live ONNX Planet Lab -->
+    <aside id="lab-drawer" class="right-drawer glass hidden">
+      <div class="drawer-header">
+        <div>
+          <div class="drawer-title">Planet Lab</div>
+          <div class="drawer-sub">Live client-side PyTorch inference via ONNX WASM</div>
+        </div>
+        <span id="onnx-status-pill" class="onnx-status loading">Loading ONNX…</span>
+      </div>
+
+      <div>
+        <div class="section-label"><span>Load World Preset</span></div>
+        <div class="quick-chips" id="lab-presets"></div>
+      </div>
+
+      <div class="lab-cards">
+        <div class="lab-score-card primary">
+          <div class="lab-score-title">Deep Ensemble (ONNX)</div>
+          <div id="lab-ens-prob" class="lab-score-big" style="color: var(--emerald)">—</div>
+          <div id="lab-ens-sub" class="lab-score-sub">ResNet — · FT-T — · ESI —</div>
+          <div id="lab-hz-badge" class="status-badge con" style="margin-top: 6px">—</div>
+        </div>
+        <div class="lab-score-card">
+          <div class="lab-score-title">Std MLP (ONNX)</div>
+          <div id="lab-mlp-prob" class="lab-score-big" style="color: var(--coral)">—</div>
+          <div id="lab-latency" class="lab-score-sub">Latency: — ms</div>
+        </div>
+      </div>
+
+      <div class="stress-row">
+        <button id="btn-drop-sparse" class="stress-btn">⚡ Drop Mass + Insol + EqT</button>
+        <button id="btn-restore-all" class="stress-btn restore">↺ Restore All</button>
+      </div>
+
+      <div id="lab-recon-box" class="recon-box hidden"></div>
+
+      <div class="slider-list" id="lab-sliders"></div>
+    </aside>
+
+    <!-- Bottom Legend -->
+    <footer id="legend-bar">
+      <div class="legend-pill glass" id="legend-items">
+        <span class="leg-item"><span class="leg-dot" style="background: #10b981"></span>Conservative HZ (29)</span>
+        <span class="leg-item"><span class="leg-dot" style="background: #f59e0b"></span>Optimistic HZ (41)</span>
+        <span class="leg-item"><span class="leg-dot" style="background: #38bdf8"></span>2024–26 Candidate</span>
+        <span class="leg-item"><span class="leg-dot" style="background: #fb7185"></span>Missed by Model</span>
+        <span class="leg-item"><span class="leg-dot" style="background: #a78bfa"></span>Top-2% Non-Hab</span>
+      </div>
+      <div class="hint-pill glass">Drag to orbit · Scroll to zoom · Click any star to inspect</div>
+    </footer>
+
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>
